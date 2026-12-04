@@ -18,6 +18,7 @@
 #include "nav_msgs/msg/odometry.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/point_cloud2.hpp"
+#include "std_srvs/srv/trigger.hpp"
 
 namespace fss_sensing
 {
@@ -69,7 +70,10 @@ public:
       config_.global_pc_topic, 
       rclcpp::QoS(rclcpp::KeepLast(1)).reliable().transient_local());
     
-    publish_global_pointcloud(); // Publish global point cloud once at startup, since its qos is transient local, new subscribers will receive it automatically. Qos is set to reliable since it is large and may lose packets if best effort is used.
+    global_map_service_ = create_service<Trigger>("publish_global_map",
+        [this](Trigger::Request::SharedPtr, Trigger::Response::SharedPtr response) {
+            publish_global_pointcloud(*response);
+        });
 
     t_start_ = now();
     const auto period = std::chrono::duration<double>(1.0 / std::max(1, config_.sensing_rate));
@@ -149,7 +153,6 @@ private:
       static_cast<float>(msg->pose.orientation.z));
     last_pose_time_ = rclcpp::Time(msg->header.stamp);
     pose_received_ = true;
-    // publish_global_pointcloud();
   }
 
   void odom_callback(const nav_msgs::msg::Odometry::SharedPtr msg)
@@ -165,34 +168,35 @@ private:
       static_cast<float>(msg->pose.pose.orientation.z));
     last_pose_time_ = rclcpp::Time(msg->header.stamp);
     pose_received_ = true;
-    // publish_global_pointcloud();
   }
 
-  void publish_global_pointcloud()
-  {
-    // const auto sub_count = global_pc_pub_->get_subscription_count();
-    // if (sub_count == 0 || sub_count == last_global_sub_count_) {
-    //   last_global_sub_count_ = sub_count;
-    //   return;
-    // }
+    using Trigger = std_srvs::srv::Trigger;
 
-    // // Small delay to allow subscriber to fully initialize
-    // std::this_thread::sleep_for(std::chrono::milliseconds(500));
-
-    try {
-      pcl::PointCloud<marsim::PointType>::Ptr global_cloud(new pcl::PointCloud<marsim::PointType>);
-      render_ptr_->getGlobalMap(global_cloud);
-
-      sensor_msgs::msg::PointCloud2 pc_msg;
-      pcl::toROSMsg(*global_cloud, pc_msg);
-      pc_msg.header.frame_id = config_.frame_id;
-      pc_msg.header.stamp = now();
-      global_pc_pub_->publish(pc_msg);
-    } catch (const std::exception & e) {
-      RCLCPP_ERROR(get_logger(), "Error publishing global point cloud: %s", e.what());
+    /**
+     * @brief Publish the cached global map once, building it on the first request
+     * @param response Result of publishing the map
+     */
+    void publish_global_pointcloud(Trigger::Response & response)
+    {
+        try {
+            if (!global_pc_msg_) {
+                pcl::PointCloud<marsim::PointType>::Ptr cloud;
+                render_ptr_->getGlobalMap(cloud);
+                auto msg = std::make_unique<sensor_msgs::msg::PointCloud2>();
+                pcl::toROSMsg(*cloud, *msg);
+                msg->header.frame_id = config_.frame_id;
+                global_pc_msg_ = std::move(msg);
+            }
+            global_pc_msg_->header.stamp = now();
+            global_pc_pub_->publish(*global_pc_msg_);
+            response.success = true;
+            response.message = global_pc_pub_->get_topic_name();
+        } catch (const std::exception & e) {
+            response.success = false;
+            response.message = e.what();
+            RCLCPP_ERROR(get_logger(), "Error publishing global point cloud: %s", e.what());
+        }
     }
-    // last_global_sub_count_ = sub_count;
-  }
 
   rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr pose_sub_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
@@ -207,7 +211,8 @@ private:
   rclcpp::Time t_start_{0, 0, RCL_ROS_TIME};
   rclcpp::Time last_pose_time_{0, 0, RCL_ROS_TIME};
   bool pose_received_{false};
-  size_t last_global_sub_count_{0};
+    std::unique_ptr<sensor_msgs::msg::PointCloud2> global_pc_msg_;
+    rclcpp::Service<Trigger>::SharedPtr global_map_service_;
 };
 
 }  // namespace fss_sensing

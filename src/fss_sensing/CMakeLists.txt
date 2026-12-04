@@ -20,6 +20,7 @@ find_package(PCL REQUIRED)
 find_package(pcl_conversions REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 
 set(MARSIM_RENDER_INSTALL_RESOURCE_DESTINATION
   "share/${PROJECT_NAME}/third_party/marsim_render")
@@ -41,6 +42,7 @@ ament_target_dependencies(local_pointcloud_sim_node
   pcl_conversions
   rclcpp
   sensor_msgs
+  std_srvs
 )
 target_link_libraries(local_pointcloud_sim_node marsim_render ${PCL_LIBRARIES})
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
