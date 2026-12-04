@@ -19,7 +19,7 @@ ros2 launch fss_sensing fss_local_pointcloud_sim.launch.py config_path:=/path/to
 
 1. A local point cloud simulator node that subscribes to the drone pose or odometry and renders the point cloud visible from the drone using `marsim_render`.
 
-2. A static global point cloud publisher. The `global_pc` topic uses reliable, transient-local QoS, so subscribers that start after the simulator still receive the map.
+2. An on-demand static map. Subscribe to `global_pc` in Foxglove, then call the `publish_global_map` service (`std_srvs/srv/Trigger`, empty request) in the same drone namespace. Each call publishes the map once with reliable, transient-local QoS.
 
 3. A configurable LiDAR model and map source. The default configuration is installed at `config/local_pointcloud_sim.yaml` and supports the sensing range, rate, field of view, angular resolution, downsampling resolution, input topics, and output topics.
 
@@ -33,7 +33,7 @@ The default configuration uses the following topics:
 | --- | --- | --- |
 | `mavros/local_position/pose` | `geometry_msgs/msg/PoseStamped` | Input drone pose. Set `use_odom: true` to use `mavros/local_position/odom` instead. |
 | `cloud_registered` | `sensor_msgs/msg/PointCloud2` | Local point cloud rendered at the configured sensing rate (10 Hz by default). |
-| `global_pc` | `sensor_msgs/msg/PointCloud2` | Complete static map point cloud, published once at startup. |
+| `global_pc` | `sensor_msgs/msg/PointCloud2` | Complete static map, cached on the first request. |
 
 Topic names, frame ID, map, and LiDAR parameters can be changed in `local_pointcloud_sim.yaml`.
 
