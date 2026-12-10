@@ -87,7 +87,7 @@ def make_drones(context, vehicles, loaded_configs):
         vehicle = vehicles[offset] if offset < len(vehicles) else {}
         namespace = vehicle.get("namespace", f"uav{offset}").strip("/")
         if not namespace or namespace in namespaces:
-            raise ValueError(f"Vehicle {index} needs a unique, non-empty namespace")
+            raise ValueError(f"Vehicle {offset} needs a unique, non-empty namespace")
         namespaces.add(namespace)
         x, y, z = vehicle.get("position", [offset % drones_per_row, offset // drones_per_row, 1.0])
         drone_actions.append(GroupAction(
