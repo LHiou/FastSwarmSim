@@ -85,7 +85,7 @@ def make_drones(context, vehicles, loaded_configs):
     for offset in range(count):
         index = offset + 1
         vehicle = vehicles[offset] if offset < len(vehicles) else {}
-        namespace = vehicle.get("namespace", f"uav{index}").strip("/")
+        namespace = vehicle.get("namespace", f"uav{offset}").strip("/")
         if not namespace or namespace in namespaces:
             raise ValueError(f"Vehicle {index} needs a unique, non-empty namespace")
         namespaces.add(namespace)
